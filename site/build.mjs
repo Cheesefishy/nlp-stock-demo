@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const frontend = join(root, "frontend");
-const html = readFileSync(join(frontend, "index.html"), "utf8").replace(
+const html = readFileSync(join(frontend, "market.html"), "utf8").replace(
   '<script src="app.js"></script>',
   '<script>window.FINSCOPE_API_URL = location.origin;</script><script src="app.js"></script>',
 );

@@ -1,4 +1,6 @@
-const API_BASE = window.FINSCOPE_API_URL || "http://localhost:8000";
+const sameOrigin = !window.FINSCOPE_API_URL && location.pathname === "/market.html";
+const API_BASE = window.FINSCOPE_API_URL || (sameOrigin ? location.origin : "http://localhost:8000");
+document.querySelector("#news-link").hidden = !sameOrigin;
 const form = document.querySelector("#search-form");
 const input = document.querySelector("#symbol");
 const button = document.querySelector("#submit");

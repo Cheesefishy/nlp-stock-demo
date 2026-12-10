@@ -1,11 +1,27 @@
-"""Dependency-free mock stock API for the NLP course prototype."""
+"""FinScope's local Web server, news API, and phase-one market demo."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+from pathlib import Path
 import re
+import sqlite3
 from urllib.parse import parse_qs, urlparse
 
+import news
+
+
+ROOT = Path(__file__).resolve().parents[1]
+NEWS_DB = Path(os.environ.get("FINSCOPE_NEWS_DB", str(ROOT / "data" / "news.sqlite3")))
+STATIC_FILES = {
+    "/": ("index.html", "text/html"),
+    "/index.html": ("index.html", "text/html"),
+    "/market.html": ("market.html", "text/html"),
+    "/style.css": ("style.css", "text/css"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/news.css": ("news.css", "text/css"),
+    "/news.js": ("news.js", "text/javascript"),
+}
 
 STOCKS = {
     "AAPL": {"name": "Apple Inc.", "market": "NASDAQ", "currency": "USD", "price": 238.41, "previous_close": 235.87},
@@ -46,8 +62,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path in STATIC_FILES:
+            filename, mime = STATIC_FILES[parsed.path]
+            content = (ROOT / "frontend" / filename).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
         if parsed.path == "/api/health":
-            self.send_json(200, {"status": "ok", "mode": "mock"})
+            self.send_json(200, {"status": "ok", "mode": "mock", "news_source": news.SOURCE})
+            return
+        if parsed.path == "/api/news":
+            self.handle_news(parse_qs(parsed.query).get("q", [""])[0])
             return
         if parsed.path != "/api/stock":
             self.send_json(404, {"error": "接口不存在"})
@@ -70,8 +98,26 @@ class Handler(BaseHTTPRequestHandler):
             "notice": "教学演示数据，非实时行情，不构成投资建议",
         })
 
+    def handle_news(self, raw_query):
+        try:
+            query = news.normalize_query(raw_query)
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+            return
+        try:
+            snapshot = news.search(query, NEWS_DB)
+        except news.SourceUnavailable as exc:
+            self.log_error("%s", exc.__cause__ or exc)
+            self.send_json(502, {"error": str(exc)})
+        except (OSError, sqlite3.Error) as exc:
+            self.log_error("%s", exc)
+            self.send_json(500, {"error": "新闻数据写入失败，请检查 SQLite 文件和目录权限"})
+        else:
+            self.send_json(200, snapshot)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("API_PORT", "8000"))
-    print(f"Mock API listening on http://localhost:{port}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    host = os.environ.get("API_HOST", "127.0.0.1")
+    print(f"FinScope listening on http://{host}:{port}", flush=True)
+    ThreadingHTTPServer((host, port), Handler).serve_forever()

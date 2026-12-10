@@ -3,38 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FinScope · 股票查询演示</title>
-  <link rel="stylesheet" href="style.css">
+  <title>FinScope · A 股新闻检索</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="news.css">
+  <script src="news.js" defer></script>
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">◈</span><span>FinScope</span><span class="brand-caption">/ MARKET LAB</span></div>
-      <span class="mode"><span class="mode-dot"></span> MOCK DATA · 教学演示</span>
+      <a class="brand" href="/"><span aria-hidden="true">◈</span> FinScope</a>
+      <nav aria-label="产品视图">
+        <a href="/" aria-current="page">A 股新闻</a>
+        <a href="market.html">行情演示 <span aria-hidden="true">↗</span></a>
+      </nav>
     </header>
     <main>
-      <div class="eyebrow">STOCK INTELLIGENCE / 01</div>
-      <h1>把市场信息，<br><span>变得清晰。</span></h1>
-      <p class="intro">输入股票代码，查看由后端接口返回的演示行情与近 30 日走势。</p>
-      <form id="search-form" class="search" autocomplete="off">
-        <label for="symbol">股票代码</label>
-        <div class="search-row">
-          <input id="symbol" name="symbol" maxlength="12" value="AAPL" placeholder="例如 AAPL 或 SH600519" aria-describedby="search-help">
-          <button type="submit" id="submit">查询行情 <span aria-hidden="true">↗</span></button>
+      <section class="search-panel" aria-labelledby="page-title">
+        <div>
+          <p class="source"><span aria-hidden="true"></span> 东方财富网 · 财经新闻</p>
+          <h1 id="page-title">A 股新闻检索</h1>
+          <p class="intro">按股票代码或关键词抓取新闻摘要，清洗、去重后存入 SQLite。</p>
         </div>
-        <div id="search-help" class="hint">试试 <button type="button" class="chip" data-symbol="AAPL">AAPL</button><button type="button" class="chip" data-symbol="MSFT">MSFT</button><button type="button" class="chip" data-symbol="NVDA">NVDA</button><button type="button" class="chip" data-symbol="SH600519">SH600519</button></div>
-      </form>
+        <form id="search-form" autocomplete="off">
+          <label for="query">股票代码或关键词</label>
+          <div class="search-row">
+            <input id="query" name="q" value="600519" maxlength="40" required
+                   placeholder="例如 600519 或 贵州茅台">
+            <button id="submit" type="submit">检索新闻 <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="examples">
+            <span>示例</span>
+            <button type="button" data-query="600519">贵州茅台</button>
+            <button type="button" data-query="300750">宁德时代</button>
+            <button type="button" data-query="000001">平安银行</button>
+          </div>
+        </form>
+      </section>
+
       <div id="message" class="message" role="status" aria-live="polite"></div>
-      <section id="result" class="result" hidden aria-label="查询结果">
-        <div class="card-head"><div><div class="card-label">MARKET SNAPSHOT <span class="source-tag">MOCK</span></div><h2 id="company"></h2><div class="meta"><span id="ticker"></span><span class="divider">/</span><span id="market"></span></div></div><div class="card-icon">↗</div></div>
-        <div class="price-row"><div><div class="field-label">最新演示价格</div><div class="price" id="price"></div></div><div id="change" class="change"></div></div>
-        <div class="chart-head"><span>近 30 日演示走势</span><span>30D · MOCK</span></div>
-        <div class="chart-wrap"><svg id="chart" viewBox="0 0 800 180" preserveAspectRatio="none" role="img" aria-label="近 30 日演示走势折线图"></svg></div>
-        <div class="card-foot"><span>前收盘价 <strong id="previous"></strong></span><span id="notice"></span></div>
+      <section id="results" class="results" aria-label="检索结果" hidden>
+        <div class="overview">
+          <dl class="stats">
+            <div><dt>上游返回</dt><dd id="received"></dd></div>
+            <div><dt>去重移除</dt><dd id="duplicates"></dd></div>
+            <div><dt>无效过滤</dt><dd id="discarded"></dd></div>
+            <div class="stored"><dt>结构化入库</dt><dd id="stored"></dd></div>
+          </dl>
+          <div class="snapshot">
+            <span id="mode" class="mode"></span>
+            <time id="fetched-at"></time>
+          </div>
+        </div>
+        <div id="workspace" class="workspace" hidden>
+          <section class="feed panel" aria-labelledby="feed-title">
+            <header class="panel-head">
+              <h2 id="feed-title">相关新闻</h2>
+              <span id="feed-count"></span>
+            </header>
+            <ul id="article-list" class="article-list"></ul>
+          </section>
+          <section class="comparison panel" aria-labelledby="comparison-title">
+            <header class="panel-head">
+              <h2 id="comparison-title">文本清洗对照</h2>
+              <a id="article-link" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>
+            </header>
+            <h3 id="article-title"></h3>
+            <p id="article-meta" class="article-meta"></p>
+            <div class="columns">
+              <section class="text-card raw" aria-labelledby="raw-heading">
+                <h4 id="raw-heading">原始文本</h4>
+                <span class="field">标题</span>
+                <p id="raw-title"></p>
+                <span class="field">摘要</span>
+                <p id="raw-summary"></p>
+              </section>
+              <section class="text-card clean" aria-labelledby="clean-heading">
+                <h4 id="clean-heading">清洗后文本</h4>
+                <span class="field">标题</span>
+                <p id="clean-title"></p>
+                <span class="field">摘要</span>
+                <p id="clean-summary"></p>
+              </section>
+            </div>
+          </section>
+        </div>
+        <p id="empty" class="empty panel" hidden>没有找到相关财经新闻，请试试公司全称或其他关键词。</p>
       </section>
     </main>
-    <footer><span>FIN SCOPE / NLP COURSE PROJECT</span><span>仅供课程演示 · 非实时行情</span></footer>
+    <footer><span>自然语言处理课程大作业 · 阶段 2</span><span>新闻摘要由东方财富网索引提供</span></footer>
   </div>
-  <script src="app.js"></script>
 </body>
 </html>

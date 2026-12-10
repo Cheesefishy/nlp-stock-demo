@@ -1,34 +1,38 @@
-# FinScope：股票代码查询原型
+# FinScope · A 股场外信息检索
 
-课程演示项目。前端输入股票代码，向独立后端发起 HTTP 请求，后端返回 JSON，页面展示价格、涨跌额及 30 点走势。所有行情均为固定 Mock 数据，**非实时行情**。
+自然语言处理课程大作业阶段 2。输入股票代码或关键词后，后端请求[东方财富新闻搜索](https://so.eastmoney.com/News/s?KeyWord=600519)，取得真实财经新闻标题和摘要。页面列出媒体、发布时间、原文链接以及同一条新闻清洗前后的文本。点击列表可以切换对照内容。
 
-## 本地启动
+## 启动
 
-需要 Python 3.7+，无第三方依赖。在两个终端中分别运行：
+需要能够联网的 Python 3.7 或更新版本，使用标准库，无需安装第三方依赖。使用 Windows 上的 Conda Python 时，先在 Anaconda Prompt 中激活对应环境，确保 `python -c "import ssl, sqlite3"` 能正常运行。
 
-```powershell
-cd backend
-python server.py
-```
+在仓库根目录执行：
 
 ```powershell
-cd frontend
-python -m http.server 5173
+python backend/server.py
 ```
 
-浏览器访问 <http://localhost:5173>。后端健康检查：<http://localhost:8000/api/health>。
+访问 <http://127.0.0.1:8000/>，试试 `600519`、`SH600519`、`600519.SH` 或 `贵州茅台`。在[行情演示](http://127.0.0.1:8000/market.html)可以查看阶段 1 的 Mock 行情。
 
-支持 `AAPL`、`MSFT`、`NVDA`、`TSLA`、`SH600519`、`SZ000001`。输入不存在的代码可查看错误处理。前端默认访问 `http://localhost:8000`；部署时在 `app.js` 之前注入 `window.FINSCOPE_API_URL`，并将后端环境变量 `CORS_ORIGIN` 设为前端实际域名。
+## 抓取、清洗和存储
 
-## 接口
+1. **抓取**。统一代码格式后查询东方财富的新闻索引，按上游默认顺序取首批结果，最多 10 条。原始标题和摘要直接取自上游返回的字段。
+2. **清洗**。剥离搜索高亮等 HTML 标签，解码实体，移除不可见控制字符，合并空白。保留原始字段以便对照。
+3. **去重**。同批记录按来源文章编号、标准化原文链接或清洗后标题匹配，保留最先出现的结果。缺少有效链接或标题的记录计入无效过滤。
+4. **入库**。默认写入 `data/news.sqlite3`。可用 `FINSCOPE_NEWS_DB` 指定文件。每个规范化查询保留最新成功快照，`news_searches` 记录抓取时间和计数，`news_items` 按排序存放来源文章编号、原文链接、媒体、发布时间及清洗前后的标题和摘要。
 
-- `GET /api/stock?symbol=AAPL`：200，返回股票名称、市场、币种、演示价格、涨跌、30 点历史序列和 Mock 标识。
-- 不合法代码：400；未收录代码：404；`GET /api/health`：200。
+同一查询在 3 分钟内复用本地快照。缓存过期后重新抓取。若上游请求失败，页面会标明并显示已有的历史快照。首次查询遇到上游故障时会显示错误。
 
-## 验证
+## 接口与验证
+
+- `GET /api/news?q=600519` 返回抓取时间、处理计数、原始与清洗字段，以及数据模式 `live`、`cache` 或 `stale`。
+- `GET /api/stock?symbol=AAPL` 返回阶段 1 的 Mock 行情。
+- `GET /api/health` 检查本地服务。
 
 ```powershell
 python tests/smoke.py
 ```
 
-脚本会启动临时端口上的后端，校验正常查询、参数错误、未知代码、CORS 响应和静态页面可读取。
+冒烟测试覆盖查询校验、文本清洗、去重、SQLite 持久化、缓存、上游故障、空结果和阶段 1 接口。手动验证真实数据时，启动后端并在页面搜索 `600519`。
+
+阶段 1 的托管构建仍可使用 `node site/build.mjs`。阶段 2 的新闻接口与 SQLite 由 Python 服务提供。

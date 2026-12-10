@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinScope · 股票查询演示</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">◈</span><span>FinScope</span><span class="brand-caption">/ MARKET LAB</span></div>
+      <span class="mode"><span class="mode-dot"></span> MOCK DATA · 教学演示</span>
+    </header>
+    <main>
+      <div class="eyebrow">STOCK INTELLIGENCE / 01</div>
+      <h1>把市场信息，<br><span>变得清晰。</span></h1>
+      <p class="intro">输入股票代码，查看由后端接口返回的演示行情与近 30 日走势。</p>
+      <form id="search-form" class="search" autocomplete="off">
+        <label for="symbol">股票代码</label>
+        <div class="search-row">
+          <input id="symbol" name="symbol" maxlength="12" value="AAPL" placeholder="例如 AAPL 或 SH600519" aria-describedby="search-help">
+          <button type="submit" id="submit">查询行情 <span aria-hidden="true">↗</span></button>
+        </div>
+        <div id="search-help" class="hint">试试 <button type="button" class="chip" data-symbol="AAPL">AAPL</button><button type="button" class="chip" data-symbol="MSFT">MSFT</button><button type="button" class="chip" data-symbol="NVDA">NVDA</button><button type="button" class="chip" data-symbol="SH600519">SH600519</button></div>
+      </form>
+      <div id="message" class="message" role="status" aria-live="polite"></div>
+      <section id="result" class="result" hidden aria-label="查询结果">
+        <div class="card-head"><div><div class="card-label">MARKET SNAPSHOT <span class="source-tag">MOCK</span></div><h2 id="company"></h2><div class="meta"><span id="ticker"></span><span class="divider">/</span><span id="market"></span></div></div><div class="card-icon">↗</div></div>
+        <div class="price-row"><div><div class="field-label">最新演示价格</div><div class="price" id="price"></div></div><div id="change" class="change"></div></div>
+        <div class="chart-head"><span>近 30 日演示走势</span><span>30D · MOCK</span></div>
+        <div class="chart-wrap"><svg id="chart" viewBox="0 0 800 180" preserveAspectRatio="none" role="img" aria-label="近 30 日演示走势折线图"></svg></div>
+        <div class="card-foot"><span>前收盘价 <strong id="previous"></strong></span><span id="notice"></span></div>
+      </section>
+    </main>
+    <footer><a id="news-link" href="/" hidden>返回 A 股新闻</a><span>FIN SCOPE / NLP COURSE PROJECT</span><span>仅供课程演示 · 非实时行情</span></footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
