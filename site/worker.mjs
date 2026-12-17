@@ -1,4 +1,4 @@
-// Online worker uses the same fixed teaching examples as backend/server.py.
+// Keep the phase-one API available to existing clients.
 const STOCKS = {
   AAPL: { name: "Apple Inc.", market: "NASDAQ", currency: "USD", price: 238.41, previous_close: 235.87 },
   MSFT: { name: "Microsoft Corp.", market: "NASDAQ", currency: "USD", price: 427.18, previous_close: 430.02 },
@@ -24,10 +24,43 @@ function json(status, value) {
   });
 }
 
+function beijingTime() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19) + "+08:00";
+}
+
+async function getSource(url, referer) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const response = await fetch(url, {headers: {Referer: referer}, signal: controller.signal});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return await response.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const cache = new Map();
+async function cached(key, ttl, load, fallback) {
+  const old = cache.get(key);
+  if (old && Date.now() - old.time < ttl) return {...old.data, mode: "cache"};
+  try {
+    const data = await load();
+    cache.set(key, {data, time: Date.now()});
+    if (cache.size > 64) cache.delete(cache.keys().next().value);
+    return {...data, mode: "live"};
+  } catch (error) {
+    if (!old && !fallback) throw error;
+    return {...(old?.data || fallback), mode: "stale"};
+  }
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") return json(200, { status: "ok", mode: "mock" });
+    if (url.pathname === "/api/health") return json(200, { status: "ok", market_source: "腾讯证券", news_source: "东方财富网" });
+    if (url.pathname === "/api/market") return marketApi(url.searchParams);
+    if (url.pathname === "/api/news") return newsApi(url.searchParams);
     if (url.pathname === "/api/stock") {
       const symbol = (url.searchParams.get("symbol") || "").trim().toUpperCase();
       if (!/^[A-Z0-9]{1,12}$/.test(symbol)) return json(400, { error: "请输入 1–12 位英文字母或数字的股票代码" });
@@ -43,7 +76,7 @@ export default {
         notice: "教学演示数据，非实时行情，不构成投资建议",
       });
     }
-    const asset = ASSETS[url.pathname];
+    const asset = ASSETS[url.pathname === "/" || url.pathname === "/market.html" ? "/index.html" : url.pathname];
     if (asset) return new Response(asset[1], { headers: { "content-type": asset[0] } });
     return new Response("Not found", { status: 404 });
   },

@@ -1,4 +1,4 @@
-"""FinScope's local Web server, news API, and phase-one market demo."""
+"""Serve the interactive market dashboard, news and legacy stock API."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -9,6 +9,7 @@ import sqlite3
 from urllib.parse import parse_qs, urlparse
 
 import news
+import market
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,9 @@ NEWS_DB = Path(os.environ.get("FINSCOPE_NEWS_DB", str(ROOT / "data" / "news.sqli
 STATIC_FILES = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
-    "/market.html": ("market.html", "text/html"),
+    "/market.html": ("index.html", "text/html"),
+    "/news.html": ("news.html", "text/html"),
+    "/chart.js": ("chart.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
     "/news.css": ("news.css", "text/css"),
@@ -72,7 +75,19 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(content)
             return
         if parsed.path == "/api/health":
-            self.send_json(200, {"status": "ok", "mode": "mock", "news_source": news.SOURCE})
+            self.send_json(200, {"status": "ok", "market_source": market.SOURCE, "news_source": news.SOURCE})
+            return
+        if parsed.path == "/api/market":
+            args = parse_qs(parsed.query)
+            try:
+                data = market.lookup(args.get("symbol", [""])[0], args.get("period", ["day"])[0],
+                                     args.get("preview", [""])[0] == "1")
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+            except market.Unavailable as exc:
+                self.send_json(502, {"error": str(exc)})
+            else:
+                self.send_json(200, data)
             return
         if parsed.path == "/api/news":
             self.handle_news(parse_qs(parsed.query).get("q", [""])[0])

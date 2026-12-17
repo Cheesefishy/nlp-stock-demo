@@ -7,7 +7,7 @@ const workspace = document.querySelector("#workspace");
 const empty = document.querySelector("#empty");
 const list = document.querySelector("#article-list");
 const link = document.querySelector("#article-link");
-const modes = { live: "实时抓取", cache: "本地缓存", stale: "历史快照" };
+const modes = { live: "实时抓取", cache: "近期缓存", stale: "历史快照" };
 let activeRequest;
 
 function setText(id, value) {
@@ -44,6 +44,7 @@ function selectArticle(article, button) {
 
 function render(snapshot) {
   const { items, query, mode, fetched_at, received, duplicates, discarded } = snapshot;
+  if (/^\d{6}$/.test(query)) document.querySelector("#market-link").href = "/?symbol=" + query;
   setText("received", received);
   setText("duplicates", duplicates);
   setText("discarded", discarded);
@@ -76,7 +77,7 @@ function render(snapshot) {
   empty.hidden = items.length !== 0;
   results.hidden = false;
   if (mode === "stale") {
-    showMessage(`东方财富暂不可用，正在展示「${query}」上次入库的结果。`, "warning");
+    showMessage(`东方财富暂不可用，正在展示「${query}」的历史快照。`, "warning");
   } else {
     showMessage(`「${query}」的检索结果`);
   }
@@ -119,4 +120,5 @@ document.querySelectorAll("[data-query]").forEach((button) => {
     lookup();
   });
 });
+input.value = new URLSearchParams(location.search).get("q") || "600519";
 lookup();
